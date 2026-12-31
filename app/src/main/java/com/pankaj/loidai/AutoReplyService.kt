@@ -13,6 +13,7 @@ class AutoReplyService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val pkg = event?.packageName?.toString() ?: return
+        if (pkg != "com.snapchat.android" && pkg != "com.instagram.android") return
         val prefs = BrainEngine.getPrefs(this)
         if (pkg == "com.snapchat.android" && !prefs.getBoolean("snap_on", false)) return
         if (pkg == "com.instagram.android" && !prefs.getBoolean("insta_on", false)) return
@@ -28,7 +29,7 @@ class AutoReplyService : AccessibilityService() {
         val ignore = setOf("send a chat", "message...", "delivered", "opened", "received", "typing...", "camera", "chat", "snap", "today", "yesterday", "just now")
         val validMsgs = texts.filter { t ->
             val low = t.lowercase().trim()
-            low.length > 1 && low !in ignore && !low.matches(Regex("^\\d{1,2}:\\d{2}.*"))
+            low.length > 1 && low !in ignore && !low.matches(Regex("^[0-9.:%bBkKmMgG+\\s-]+")) && !low.startsWith("new snap") && !low.startsWith("tap to")
         }
 
         if (validMsgs.size < 2) return

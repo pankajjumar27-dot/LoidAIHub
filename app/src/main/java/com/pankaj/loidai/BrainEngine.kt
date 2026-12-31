@@ -10,11 +10,19 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.*
 import java.util.concurrent.TimeUnit
+import androidx.compose.runtime.mutableStateListOf
 
 object BrainEngine {
     private val client = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).build()
     private var cachedModels = listOf<String>()
-    val logs = mutableListOf<String>()
+    data class ChatFeed(val app: String, val sender: String, val msg: String, val reply: String, val time: String)
+    val logs = mutableStateListOf<String>()
+    val feeds = mutableStateListOf<ChatFeed>()
+    fun addFeed(app: String, sender: String, msg: String, reply: String) {
+        val t = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+        feeds.add(0, ChatFeed(app, sender, msg, reply, t))
+        if (feeds.size > 20) feeds.removeAt(feeds.lastIndex)
+    }
 
     fun addLog(msg: String) {
         val time = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())

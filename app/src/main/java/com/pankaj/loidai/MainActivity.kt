@@ -115,28 +115,45 @@ fun LoidAppUI(onSpeak: (String) -> Unit, onStopSpeak: () -> Unit, onOpenAcc: () 
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize().padding(16.dp)) {
             when (tab) {
-                0 -> Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Auto-Reply Engine (Zero MacroDroid)", fontWeight = FontWeight.Bold)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("👻 Snapchat Auto-Reply")
-                                Switch(checked = snapOn, onCheckedChange = { snapOn = it; prefs.edit().putBoolean("snap_on", it).apply() })
+                0 -> LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Auto-Reply Engine (Zero MacroDroid)", fontWeight = FontWeight.Bold)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("👻 Snapchat Auto-Reply")
+                                    Switch(checked = snapOn, onCheckedChange = { snapOn = it; prefs.edit().putBoolean("snap_on", it).apply() })
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("📸 Instagram Auto-Reply")
+                                    Switch(checked = instaOn, onCheckedChange = { instaOn = it; prefs.edit().putBoolean("insta_on", it).apply() })
+                                }
+                                Button(onClick = onOpenAcc, Modifier.fillMaxWidth()) { Text("1. Enable Accessibility Permission") }
                             }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("📸 Instagram Auto-Reply")
-                                Switch(checked = instaOn, onCheckedChange = { instaOn = it; prefs.edit().putBoolean("insta_on", it).apply() })
-                            }
-                            Button(onClick = onOpenAcc, Modifier.fillMaxWidth()) { Text("1. Enable Accessibility Permission") }
                         }
                     }
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("🎙️ Loid Voice Assistant", fontWeight = FontWeight.Bold)
-                            Text(status)
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Button(onClick = { startVoice() }) { Icon(Icons.Default.Mic, null); Spacer(Modifier.width(6.dp)); Text(if (listening) "Listening..." else "Speak") }
-                                OutlinedButton(onClick = onStopSpeak) { Icon(Icons.Default.Stop, null); Text("Stop") }
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("🎙️ Loid Voice Assistant", fontWeight = FontWeight.Bold)
+                                Text(status)
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Button(onClick = { startVoice() }) { Icon(Icons.Default.Mic, null); Spacer(Modifier.width(6.dp)); Text(if (listening) "Listening..." else "Speak") }
+                                    OutlinedButton(onClick = onStopSpeak) { Icon(Icons.Default.Stop, null); Text("Stop") }
+                                }
+                            }
+                        }
+                    }
+                    item { Text("💬 Live Chats & Replies (${BrainEngine.feeds.size})", fontWeight = FontWeight.Bold) }
+                    if (BrainEngine.feeds.isEmpty()) {
+                        item { Card(Modifier.fillMaxWidth()) { Text("Abhi koi chat reply nahi gaya hai...", Modifier.padding(14.dp)) } }
+                    }
+                    items(BrainEngine.feeds) { f ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("${if (f.app == "Snap") "👻" else "📸"} ${f.sender}  •  ${f.time}", fontWeight = FontWeight.Bold)
+                                Text("📩 Msg: ${f.msg}")
+                                Text("🤖 Loid: ${f.reply}", color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
