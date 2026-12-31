@@ -45,10 +45,18 @@ class AutoReplyService : AccessibilityService() {
             if (reply.isNotEmpty()) {
                 lastRepliedText = reply
                 withContext(Dispatchers.Main) {
+                    val r1 = rootInActiveWindow ?: root
+                    val box = findEditText(r1) ?: inputNode
+                    box.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    box.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                    delay(150)
                     val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, reply) }
-                    inputNode.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-                    delay(400)
-                    findSendButton(root)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    box.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                    delay(500)
+                    val r2 = rootInActiveWindow ?: r1
+                    val btn = findSendButton(r2)
+                    if (btn != null) btn.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    else box.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
                     BrainEngine.addLog("✅ Replied ($sender): $reply")
                 }
             }
@@ -66,7 +74,14 @@ class AutoReplyService : AccessibilityService() {
         if (node == null) return null
         val desc = node.contentDescription?.toString()?.lowercase() ?: ""
         val txt = node.text?.toString()?.lowercase() ?: ""
-        if (node.isClickable && (desc.contains("send") || txt == "send")) return node
+        if (desc.contains("send") || txt == "send") {
+            if (node.isClickable) return node
+            var pNode = node.parent
+            while (pNode != null) {
+                if (pNode.isClickable) return pNode
+                pNode = pNode.parent
+            }
+        }
         for (i in 0 until node.childCount) findSendButton(node.getChild(i))?.let { return it }
         return null
     }
