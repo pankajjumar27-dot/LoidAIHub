@@ -10,11 +10,19 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.*
 import java.util.concurrent.TimeUnit
+import androidx.compose.runtime.mutableStateListOf
 
 object BrainEngine {
     private val client = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).build()
     private var cachedModels = listOf<String>()
-    val logs = mutableListOf<String>()
+    data class ChatFeed(val app: String, val sender: String, val msg: String, val reply: String, val time: String)
+    val logs = mutableStateListOf<String>()
+    val feeds = mutableStateListOf<ChatFeed>()
+    fun addFeed(app: String, sender: String, msg: String, reply: String) {
+        val t = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+        feeds.add(0, ChatFeed(app, sender, msg, reply, t))
+        if (feeds.size > 20) feeds.removeAt(feeds.lastIndex)
+    }
 
     fun addLog(msg: String) {
         val time = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
@@ -50,12 +58,17 @@ object BrainEngine {
         val apiKey = prefs.getString("api_key", "")?.trim() ?: ""
         if (apiKey.isEmpty()) { addLog("⚠️ API Key missing!"); return "" }
 
+        val blkList = (prefs.getString("block_ids", "") ?: "").split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        if (!isVoice && blkList.any { sender.lowercase().contains(it) }) { addLog("🚫 Ignored: $sender"); return "" }
+        val mode = prefs.getString("reply_mode", "Normal") ?: "Normal"
         val gfList = (prefs.getString("gf_ids", "my bby,snehaa,ross._exe_,uhh_h0lic,hemaaa") ?: "").split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
         val isGf = gfList.any { sender.lowercase().contains(it) }
         val timeNow = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
 
         val sysPrompt = when {
             isVoice -> prefs.getString("voice_prompt", "Tu mera best friend Loid hai. Hamesha 1 se 2 line mein chhota, casual aur funny Hinglish mein jawab de.")!!
+            mode == "Busy" -> "Tu Pankaj hai (Jodhpur se). Abhi thoda busy/driving me hoon. Short Hinglish (3-8 words) me bol ki abhi busy hoon baad me msg krta hoon. Typing: main->m, kar->kr."
+            mode == "Sleep" -> "Tu Pankaj hai. Abhi sone/padhai krne ja rha hoon. Short Hinglish (3-8 words) me bol ki abhi sone ja rha hoon kal baat krte h. Typing: main->m, kar->kr."
             isGf -> prefs.getString("gf_prompt", "Tu Pankaj hai (Jodhpur se). Abhi time $timeNow hai. Apni close friend/GF se bilkul real insaan ki tarah short (2-10 words) Hinglish mein chat kar. Typing: main->m, mujhe->mere ko, kar->kr, nahi->nhi. Kabhi message repeat mat kar.")!!
             else -> prefs.getString("friend_prompt", "Tu Pankaj hai (Jodhpur se). Abhi time $timeNow hai. Apne dost se bilkul asli ladke ki tarah short (2-10 words) Hinglish mein chat kar. Typing: main->m, mujhe->mere ko, kar->kr, nahi->nhi. Kabhi message repeat mat kar.")!!
         }
