@@ -151,10 +151,10 @@ fun LoidAppUI(onSpeak: (String) -> Unit, onStopSpeak: () -> Unit, onOpenAcc: () 
                     OutlinedTextField(value = gfPrompt, onValueChange = { gfPrompt = it }, label = { Text("Custom GF Reply Style") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                     OutlinedTextField(value = friendPrompt, onValueChange = { friendPrompt = it }, label = { Text("Custom Friends Reply Style") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                     Button(onClick = {
-                        prefs.edit().putString("api_key", apiKey).putString("gf_ids", gfIds).apply {
-                            if (gfPrompt.isNotBlank()) putString("gf_prompt", gfPrompt)
-                            if (friendPrompt.isNotBlank()) putString("friend_prompt", friendPrompt)
-                        }.apply()
+                        val ed = prefs.edit().putString("api_key", apiKey).putString("gf_ids", gfIds)
+                        if (gfPrompt.isNotBlank()) ed.putString("gf_prompt", gfPrompt)
+                        if (friendPrompt.isNotBlank()) ed.putString("friend_prompt", friendPrompt)
+                        ed.apply()
                         BrainEngine.addLog("💾 Settings & Brain updated!")
                     }, modifier = Modifier.fillMaxWidth()) { Text("Save & Apply Immediately") }
                 }
