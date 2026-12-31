@@ -1,0 +1,83 @@
+package com.pankaj.loidai
+
+import android.content.Context
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.*
+import java.util.concurrent.TimeUnit
+
+object BrainEngine {
+    private val client = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).build()
+    private var cachedModels = listOf<String>()
+    val logs = mutableListOf<String>()
+
+    fun addLog(msg: String) {
+        val time = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+        logs.add(0, "[$time] $msg")
+        if (logs.size > 40) logs.removeAt(logs.lastIndex)
+    }
+
+    fun getPrefs(ctx: Context) = ctx.getSharedPreferences("LoidPrefs", Context.MODE_PRIVATE)
+
+    private fun getActiveModels(apiKey: String): List<String> {
+        if (cachedModels.isNotEmpty()) return cachedModels
+        try {
+            val u = "https://api." + "groq.com" + "/openai/v1/models"
+            val req = Request.Builder().url(u).addHeader("Authorization", "Bearer $apiKey").build()
+            client.newCall(req).execute().use { res ->
+                if (res.isSuccessful) {
+                    val arr = JSONObject(res.body?.string() ?: "{}").optJSONArray("data") ?: JSONArray()
+                    val list = mutableListOf<String>()
+                    val skip = listOf("whisper", "tts", "guard", "embed", "vision")
+                    for (i in 0 until arr.length()) {
+                        val id = arr.getJSONObject(i).getString("id")
+                        if (skip.none { id.lowercase().contains(it) }) list.add(id)
+                    }
+                    if (list.isNotEmpty()) { cachedModels = list; return list }
+                }
+            }
+        } catch (_: Exception) {}
+        return listOf("llama-3.3-70b-versatile", "qwen-qwq-32b", "gemma2-9b-it")
+    }
+
+    fun askGroq(ctx: Context, sender: String, userMsg: String, isVoice: Boolean = false): String {
+        val prefs = getPrefs(ctx)
+        val apiKey = prefs.getString("api_key", "")?.trim() ?: ""
+        if (apiKey.isEmpty()) { addLog("⚠️ API Key missing!"); return "" }
+
+        val gfList = (prefs.getString("gf_ids", "my bby,snehaa,ross._exe_,uhh_h0lic,hemaaa") ?: "").split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val isGf = gfList.any { sender.lowercase().contains(it) }
+        val timeNow = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+
+        val sysPrompt = when {
+            isVoice -> prefs.getString("voice_prompt", "Tu mera best friend Loid hai. Hamesha 1 se 2 line mein chhota, casual aur funny Hinglish mein jawab de.")!!
+            isGf -> prefs.getString("gf_prompt", "Tu Pankaj hai (Jodhpur se). Abhi time $timeNow hai. Apni close friend/GF se bilkul real insaan ki tarah short (2-10 words) Hinglish mein chat kar. Typing: main->m, mujhe->mere ko, kar->kr, nahi->nhi. Kabhi message repeat mat kar.")!!
+            else -> prefs.getString("friend_prompt", "Tu Pankaj hai (Jodhpur se). Abhi time $timeNow hai. Apne dost se bilkul asli ladke ki tarah short (2-10 words) Hinglish mein chat kar. Typing: main->m, mujhe->mere ko, kar->kr, nahi->nhi. Kabhi message repeat mat kar.")!!
+        }
+
+        val messages = JSONArray().apply {
+            put(JSONObject().put("role", "system").put("content", sysPrompt))
+            put(JSONObject().put("role", "user").put("content", userMsg))
+        }
+
+        val chatUrl = "https://api." + "groq.com" + "/openai/v1/chat/completions"
+        for (model in getActiveModels(apiKey)) {
+            try {
+                val bodyJson = JSONObject().apply { put("model", model); put("messages", messages); put("temperature", 0.75); put("max_tokens", 250) }
+                val req = Request.Builder().url(chatUrl).addHeader("Authorization", "Bearer $apiKey").addHeader("Content-Type", "application/json").post(bodyJson.toString().toRequestBody("application/json".toMediaType())).build()
+                client.newCall(req).execute().use { res ->
+                    if (res.isSuccessful) {
+                        return JSONObject(res.body?.string() ?: "{}").getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim()
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        addLog("❌ API failed for $sender")
+        return ""
+    }
+}
