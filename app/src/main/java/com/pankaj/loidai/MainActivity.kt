@@ -59,6 +59,8 @@ fun LoidAppUI(onSpeak: (String) -> Unit, onStopSpeak: () -> Unit, onOpenAcc: () 
     var tab by remember { mutableIntStateOf(0) }
     var snapOn by remember { mutableStateOf(prefs.getBoolean("snap_on", false)) }
     var instaOn by remember { mutableStateOf(prefs.getBoolean("insta_on", false)) }
+    var replyMode by remember { mutableStateOf(prefs.getString("reply_mode", "Normal") ?: "Normal") }
+    var blockIds by remember { mutableStateOf(prefs.getString("block_ids", "") ?: "") }
     var status by remember { mutableStateOf("Tap Mic to talk to Loid") }
     var listening by remember { mutableStateOf(false) }
 
@@ -120,6 +122,13 @@ fun LoidAppUI(onSpeak: (String) -> Unit, onStopSpeak: () -> Unit, onOpenAcc: () 
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("Auto-Reply Engine (Zero MacroDroid)", fontWeight = FontWeight.Bold)
+                                val accOn = (Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "").contains(ctx.packageName)
+                                Text(if (accOn) "🟢 Accessibility: ON  |  ${if (apiKey.isNotBlank()) "🟢 API: Ready" else "🔴 API: Missing"}" else "🔴 Accessibility: OFF (Neeche button dabakar ON karein)", style = MaterialTheme.typography.bodySmall)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf("Normal", "Busy", "Sleep").forEach { md ->
+                                        FilterChip(selected = replyMode == md, onClick = { replyMode = md; prefs.edit().putString("reply_mode", md).apply() }, label = { Text(md) })
+                                    }
+                                }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Text("👻 Snapchat Auto-Reply")
                                     Switch(checked = snapOn, onCheckedChange = { snapOn = it; prefs.edit().putBoolean("snap_on", it).apply() })
@@ -165,10 +174,11 @@ fun LoidAppUI(onSpeak: (String) -> Unit, onStopSpeak: () -> Unit, onOpenAcc: () 
                     Text("Live Brain Editor (No Rebuild Needed)", fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("Groq API Key") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = gfIds, onValueChange = { gfIds = it }, label = { Text("GF / Close Friends IDs") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = blockIds, onValueChange = { blockIds = it }, label = { Text("Ignore / Block IDs (No Reply)") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = gfPrompt, onValueChange = { gfPrompt = it }, label = { Text("Custom GF Reply Style") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                     OutlinedTextField(value = friendPrompt, onValueChange = { friendPrompt = it }, label = { Text("Custom Friends Reply Style") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                     Button(onClick = {
-                        val ed = prefs.edit().putString("api_key", apiKey).putString("gf_ids", gfIds)
+                        val ed = prefs.edit().putString("api_key", apiKey).putString("gf_ids", gfIds).putString("block_ids", blockIds)
                         if (gfPrompt.isNotBlank()) ed.putString("gf_prompt", gfPrompt)
                         if (friendPrompt.isNotBlank()) ed.putString("friend_prompt", friendPrompt)
                         ed.apply()
