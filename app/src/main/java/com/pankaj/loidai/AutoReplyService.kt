@@ -14,6 +14,7 @@ class AutoReplyService : AccessibilityService() {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var lastRepliedText = ""
     private var lastTriggerTime = 0L
+    private var lastListTapTime = 0L
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val root = rootInActiveWindow ?: return
@@ -25,9 +26,28 @@ class AutoReplyService : AccessibilityService() {
         if (pkg == "com.instagram.android" && !prefs.getBoolean("insta_on", false)) return
 
         val now = System.currentTimeMillis()
+        val inputNode = findEditText(root)
+
+        // Agar Chat Box khula nahi hai (Chat List screen par hain), to Unread Chat ko khud open karein
+        if (inputNode == null) {
+            if (now - lastListTapTime > 5000) {
+                val unreadNode = findUnreadChatRow(root)
+                if (unreadNode != null) {
+                    lastListTapTime = now
+                    val clicked = unreadNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    if (!clicked) {
+                        val rect = Rect()
+                        unreadNode.getBoundsInScreen(rect)
+                        tapAt(rect.exactCenterX(), rect.exactCenterY())
+                    }
+                    BrainEngine.addLog("📂 Auto-opened unread chat in ${if (pkg.contains("snap")) "Snap" else "Insta"}")
+                }
+            }
+            return
+        }
+
         if (now - lastTriggerTime < 8000) return
 
-        val inputNode = findEditText(root) ?: return
         val texts = mutableListOf<String>()
         collectTexts(root, texts)
 
@@ -70,7 +90,7 @@ class AutoReplyService : AccessibilityService() {
                         sent = freshInput.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
                     }
 
-                    // Layer 3: Gesture Tap on Send Button or Right Side of Input Box
+                    // Layer 3: Gesture Tap
                     if (!sent) {
                         val rect = Rect()
                         if (sendBtn != null) {
@@ -88,6 +108,25 @@ class AutoReplyService : AccessibilityService() {
                 }
             }
         }
+    }
+
+    private fun findUnreadChatRow(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        if (node == null) return null
+        val txt = node.text?.toString()?.lowercase() ?: ""
+        val desc = node.contentDescription?.toString()?.lowercase() ?: ""
+        val isUnread = txt.contains("new chat") || txt.contains("received") ||
+                desc.contains("new chat") || desc.contains("unread") || desc.contains("new message")
+        if (isUnread) {
+            var target: AccessibilityNodeInfo? = node
+            while (target != null && !target.isClickable) {
+                target = target.parent
+            }
+            return target ?: node
+        }
+        for (i in 0 until node.childCount) {
+            findUnreadChatRow(node.getChild(i))?.let { return it }
+        }
+        return null
     }
 
     private fun tapAt(x: Float, y: Float) {

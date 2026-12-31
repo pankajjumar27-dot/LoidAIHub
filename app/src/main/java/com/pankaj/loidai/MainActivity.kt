@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
                 LoidAppUI(
                     onSpeak = { tts?.speak(it, TextToSpeech.QUEUE_FLUSH, null, "LOID") },
                     onStopSpeak = { tts?.stop() },
-                    onOpenAcc = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                    onOpenAcc = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, onOpenNotif = { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
                 )
             }
         }
@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LoidAppUI(onSpeak: (String) -> Unit, onStopSpeak: () -> Unit, onOpenAcc: () -> Unit) {
+fun LoidAppUI(onSpeak: (String) -> Unit, onStopSpeak: () -> Unit, onOpenAcc: () -> Unit, onOpenNotif: () -> Unit) {
     val ctx = LocalContext.current
     val prefs = remember { BrainEngine.getPrefs(ctx) }
     val scope = rememberCoroutineScope()
@@ -137,7 +137,8 @@ fun LoidAppUI(onSpeak: (String) -> Unit, onStopSpeak: () -> Unit, onOpenAcc: () 
                                     Text("📸 Instagram Auto-Reply")
                                     Switch(checked = instaOn, onCheckedChange = { instaOn = it; prefs.edit().putBoolean("insta_on", it).apply() })
                                 }
-                                Button(onClick = onOpenAcc, Modifier.fillMaxWidth()) { Text("1. Enable Accessibility Permission") }
+                                Button(onClick = onOpenAcc, Modifier.fillMaxWidth()) { Text("1. Enable Accessibility") }
+OutlinedButton(onClick = onOpenNotif, Modifier.fillMaxWidth()) { Text("2. Enable Notification Access (Auto-Open)") }
                             }
                         }
                     }
