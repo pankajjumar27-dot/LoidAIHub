@@ -138,7 +138,8 @@ fun LoidAppUI(onSpeak: (String) -> Unit, onStopSpeak: () -> Unit, onOpenAcc: () 
                                     Switch(checked = instaOn, onCheckedChange = { instaOn = it; prefs.edit().putBoolean("insta_on", it).apply() })
                                 }
                                 Button(onClick = onOpenAcc, Modifier.fillMaxWidth()) { Text("1. Enable Accessibility") }
-OutlinedButton(onClick = onOpenNotif, Modifier.fillMaxWidth()) { Text("2. Enable Notification Access (Auto-Open)") }
+OutlinedButton(onClick = onOpenNotif, Modifier.fillMaxWidth()) { Text("2. Notification Access (Direct Reply)") }
+OutlinedButton(onClick = { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName))) }, Modifier.fillMaxWidth()) { Text("3. Allow Display Over Other Apps") }
                             }
                         }
                     }
