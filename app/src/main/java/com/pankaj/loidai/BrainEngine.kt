@@ -17,7 +17,6 @@ object BrainEngine {
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
         .build()
-    private var cachedModels = listOf<String>()
     data class ChatFeed(val app: String, val sender: String, val msg: String, val reply: String, val time: String)
     val logs = mutableStateListOf<String>()
     val feeds = mutableStateListOf<ChatFeed>()
@@ -36,27 +35,13 @@ object BrainEngine {
 
     fun getPrefs(ctx: Context) = ctx.getSharedPreferences("LoidPrefs", Context.MODE_PRIVATE)
 
-    private fun getActiveModels(apiKey: String): List<String> {
-        if (cachedModels.isNotEmpty()) return cachedModels
-        val preferred = mutableListOf("llama-3.3-70b-versatile", "llama-3.1-8b-instant")
-        try {
-            val u = "https://api." + "groq.com" + "/openai/v1/models"
-            val req = Request.Builder().url(u).addHeader("Authorization", "Bearer $apiKey").build()
-            client.newCall(req).execute().use { res ->
-                if (res.isSuccessful) {
-                    val arr = JSONObject(res.body?.string() ?: "{}").optJSONArray("data") ?: JSONArray()
-                    val skip = listOf("whisper", "tts", "guard", "embed", "vision", "allam", "qwen", "deepseek", "playai")
-                    for (i in 0 until arr.length()) {
-                        val id = arr.getJSONObject(i).getString("id")
-                        if (skip.none { id.lowercase().contains(it) } && !preferred.contains(id)) {
-                            preferred.add(id)
-                        }
-                    }
-                    cachedModels = preferred
-                }
-            }
-        } catch (_: Exception) {}
-        return preferred
+    private fun getModels(): List<String> {
+        return listOf(
+            "llama-3.3-70b-versatile",
+            "llama-3.1-8b-instant",
+            "meta-llama/llama-4-scout-17b-16e-instruct",
+            "gemma2-9b-it"
+        )
     }
 
     fun askGroq(ctx: Context, sender: String, userMsg: String, isVoice: Boolean = false): String {
@@ -93,8 +78,8 @@ object BrainEngine {
         }
 
         val chatUrl = "https://api." + "groq.com" + "/openai/v1/chat/completions"
-        var lastErr = ""
-        for (model in getActiveModels(apiKey)) {
+        var firstErr = ""
+        for (model in getModels()) {
             try {
                 val bodyJson = JSONObject().apply {
                     put("model", model)
@@ -118,16 +103,16 @@ object BrainEngine {
                         reply = reply.replace(Regex("[^\\x00-\\x7F\\uD83C-\\uDBFF\\uDC00-\\uDFFF]+"), " ")
                             .replace(Regex("\\s+"), " ").trim()
                         if (reply.isNotEmpty()) return reply
-                    } else {
+                    } else if (firstErr.isEmpty()) {
                         val errMsg = JSONObject(rawBody).optJSONObject("error")?.optString("message") ?: "HTTP ${res.code}"
-                        lastErr = "HTTP ${res.code}: $errMsg"
+                        firstErr = "[$model] HTTP ${res.code}: $errMsg"
                     }
                 }
             } catch (e: Exception) {
-                lastErr = e.message ?: "Network error"
+                if (firstErr.isEmpty()) firstErr = e.message ?: "Network error"
             }
         }
-        addLog("❌ API failed ($sender): $lastErr")
+        addLog("❌ API failed ($sender): $firstErr")
         return ""
     }
 }
