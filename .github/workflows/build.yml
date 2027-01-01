@@ -6,10 +6,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { java-version: '17', distribution: 'temurin' }
+        with:
+          java-version: '17'
+          distribution: 'temurin'
       - uses: gradle/actions/setup-gradle@v3
-        with: { gradle-version: '8.4' }
-      - run: if [ ! -f app/loid_key.jks ]; then keytool -genkey -v -keystore app/loid_key.jks -keyalg RSA -keysize 2048 -validity 10000 -alias loidkey -storepass loid1234 -keypass loid1234 -dname "CN=LoidAI,O=Pankaj,L=Jodhpur,C=IN"; fi
+        with:
+          gradle-version: '8.4'
+      - name: Generate Keystore if missing & Build APK
+        run: |
+          if [ ! -f app/loid_key.jks ]; then
+            keytool -genkey -v -keystore app/loid_key.jks -keyalg RSA -keysize 2048 -validity 10000 -alias loidkey -storepass loid1234 -keypass loid1234 -dname "CN=LoidAI,O=Pankaj,L=Jodhpur,C=IN"
+          fi
           gradle assembleDebug
       - uses: actions/upload-artifact@v4
-        with: { name: LoidAIHub-APK, path: app/build/outputs/apk/debug/app-debug.apk }
+        with:
+          name: LoidAIHub-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
