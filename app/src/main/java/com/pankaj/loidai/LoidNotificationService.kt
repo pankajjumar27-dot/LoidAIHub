@@ -29,6 +29,7 @@ class LoidNotificationService : NotificationListenerService() {
 
         val lowText = text.lowercase()
         if (lowText.contains("typing") || lowText.contains("sent a snap") || lowText.contains("opened")) return
+        if (AutoReplyService.sentHistory.contains(lowText)) return
 
         val key = "$pkg:$title:$text"
         val now = System.currentTimeMillis()
@@ -43,7 +44,9 @@ class LoidNotificationService : NotificationListenerService() {
 
         if (replyAction != null) {
             scope.launch {
-                BrainEngine.addLog("🔔 [$tag] Notif ($title): $text")
+                val waitMs = (5500L..7500L).random()
+                BrainEngine.addLog("🔔 [$tag] Notif ($title): $text (Replying in ${waitMs / 1000}s)")
+                delay(waitMs)
                 val aiReply = BrainEngine.askGroq(this@LoidNotificationService, title, text)
                 if (aiReply.isNotEmpty()) {
                     try {
