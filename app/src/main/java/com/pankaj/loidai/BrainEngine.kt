@@ -52,10 +52,10 @@ object BrainEngine {
                             preferred.add(id)
                         }
                     }
+                    cachedModels = preferred
                 }
             }
         } catch (_: Exception) {}
-        cachedModels = preferred
         return preferred
     }
 
@@ -93,6 +93,7 @@ object BrainEngine {
         }
 
         val chatUrl = "https://api." + "groq.com" + "/openai/v1/chat/completions"
+        var lastErr = ""
         for (model in getActiveModels(apiKey)) {
             try {
                 val bodyJson = JSONObject().apply {
@@ -108,19 +109,25 @@ object BrainEngine {
                     .post(bodyJson.toString().toRequestBody("application/json".toMediaType()))
                     .build()
                 client.newCall(req).execute().use { res ->
+                    val rawBody = res.body?.string() ?: "{}"
                     if (res.isSuccessful) {
-                        var reply = JSONObject(res.body?.string() ?: "{}")
+                        var reply = JSONObject(rawBody)
                             .getJSONArray("choices").getJSONObject(0)
                             .getJSONObject("message").getString("content").trim()
                         reply = reply.replace(Regex("<think>[\\s\\S]*?</think>"), "").trim()
                         reply = reply.replace(Regex("[^\\x00-\\x7F\\uD83C-\\uDBFF\\uDC00-\\uDFFF]+"), " ")
                             .replace(Regex("\\s+"), " ").trim()
                         if (reply.isNotEmpty()) return reply
+                    } else {
+                        val errMsg = JSONObject(rawBody).optJSONObject("error")?.optString("message") ?: "HTTP ${res.code}"
+                        lastErr = "HTTP ${res.code}: $errMsg"
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                lastErr = e.message ?: "Network error"
+            }
         }
-        addLog("❌ API failed for $sender")
+        addLog("❌ API failed ($sender): $lastErr")
         return ""
     }
 }
