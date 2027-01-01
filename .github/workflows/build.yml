@@ -9,6 +9,7 @@ jobs:
         with: { java-version: '17', distribution: 'temurin' }
       - uses: gradle/actions/setup-gradle@v3
         with: { gradle-version: '8.4' }
-      - run: gradle assembleDebug
+      - run: if [ ! -f app/loid_key.jks ]; then keytool -genkey -v -keystore app/loid_key.jks -keyalg RSA -keysize 2048 -validity 10000 -alias loidkey -storepass loid1234 -keypass loid1234 -dname "CN=LoidAI,O=Pankaj,L=Jodhpur,C=IN"; fi
+          gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with: { name: LoidAIHub-APK, path: app/build/outputs/apk/debug/app-debug.apk }
