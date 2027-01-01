@@ -1,8 +1,10 @@
 package com.pankaj.loidai
 
+import android.app.ActivityOptions
 import android.app.Notification
 import android.app.RemoteInput
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -28,7 +30,15 @@ class LoidNotificationService : NotificationListenerService() {
         if (title.isBlank() || text.isBlank()) return
 
         val lowText = text.lowercase()
-        if (lowText.contains("typing") || lowText.contains("sent a snap") || lowText.contains("opened")) return
+        val lowTitle = title.lowercase()
+
+        val ignoreWords = listOf(
+            "typing", "sent a snap", "new snap", "opened", "delivered",
+            "(edited)", "more new chats", "new messages", "is calling",
+            "missed video", "missed audio", "reacted", "liked a message"
+        )
+        if (ignoreWords.any { lowText.contains(it) }) return
+        if (lowTitle == "snapchat" || lowTitle == "instagram") return
         if (AutoReplyService.sentHistory.contains(lowText)) return
 
         val key = "$pkg:$title:$text"
@@ -45,7 +55,7 @@ class LoidNotificationService : NotificationListenerService() {
         if (replyAction != null) {
             scope.launch {
                 val waitMs = (5500L..7500L).random()
-                BrainEngine.addLog("🔔 [$tag] Notif ($title): $text (Replying in ${waitMs / 1000}s)")
+                BrainEngine.addLog("🔔 [$tag] Notif ($title): $text (Direct Reply in ${waitMs / 1000}s)")
                 delay(waitMs)
                 val aiReply = BrainEngine.askGroq(this@LoidNotificationService, title, text)
                 if (aiReply.isNotEmpty()) {
@@ -62,21 +72,48 @@ class LoidNotificationService : NotificationListenerService() {
                         BrainEngine.addLog("⚡ Direct Replied ($title): $aiReply")
                         cancelNotification(sbn.key)
                     } catch (e: Exception) {
-                        openChatFromNotif(notif, tag, title)
+                        BrainEngine.addLog("⚠️ Direct reply failed, opening chat...")
+                        openChatFromNotif(notif, pkg, tag, title)
                     }
                 }
             }
         } else {
-            openChatFromNotif(notif, tag, title)
+            openChatFromNotif(notif, pkg, tag, title)
         }
     }
 
-    private fun openChatFromNotif(notif: Notification, tag: String, title: String) {
+    private fun openChatFromNotif(notif: Notification, pkg: String, tag: String, title: String) {
         try {
-            BrainEngine.addLog("📲 [$tag] Opening chat for $title...")
-            notif.contentIntent?.send()
+            BrainEngine.addLog("📲 [$tag] Auto-opening chat for $title...")
+            val ci = notif.contentIntent
+            if (ci != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    val opts = ActivityOptions.makeBasic()
+                        .setPendingIntentBackgroundActivityStartMode(
+                            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                        )
+                    ci.send(this, 0, null, null, null, null, opts.toBundle())
+                } else {
+                    ci.send()
+                }
+            } else {
+                launchAppFallback(pkg, tag)
+            }
         } catch (e: Exception) {
-            BrainEngine.addLog("❌ Cannot open chat: ${e.message}")
+            BrainEngine.addLog("⚠️ Notif intent blocked, launching $tag app...")
+            launchAppFallback(pkg, tag)
+        }
+    }
+
+    private fun launchAppFallback(pkg: String, tag: String) {
+        try {
+            val launchIntent = packageManager.getLaunchIntentForPackage(pkg)
+            if (launchIntent != null) {
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                startActivity(launchIntent)
+            }
+        } catch (e: Exception) {
+            BrainEngine.addLog("❌ Cannot open $tag: ${e.message}")
         }
     }
 
